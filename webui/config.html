@@ -1,0 +1,175 @@
+<html>
+<head>
+  <title>Neon Intelligence</title>
+  <script type="module" src="/plugins/neon_intelligence/webui/neon-settings-store.js"></script>
+</head>
+
+<body>
+  <div x-data>
+    <template x-if="config">
+      <div class="neon-settings"
+           x-init="$store.neonSettings?.load(true)"
+           x-effect="$store.neonSettings?.prepare(config)">
+
+        <!-- Preselection lives only in this pane until Save writes config.json. -->
+        <template x-if="$store.neonSettings?.unsavedPreselect">
+          <div class="section-description" style="color: var(--color-warning, #d4a017); font-weight: 600;">
+            gemini-4-neon was preselected but is not saved yet. Click Save to apply it; until then the compatibility fixes do nothing.
+          </div>
+        </template>
+
+        <!-- Dependency warning: Neon never ships a surplus provider. -->
+        <template x-if="$store.neonSettings?.dependencyMessage">
+          <div class="section-description" style="color: var(--color-error, #e5534b); font-weight: 600;"
+               x-text="$store.neonSettings.dependencyMessage"></div>
+        </template>
+
+        <div class="section-title">Gemini 4 Neon compatibility</div>
+        <div class="section-description">
+          Fixes for Surplus models in Responses mode: tool choice set to auto, native MCP tools
+          trimmed (MCP stays reachable through mcp2cli), and per-model reasoning effort sent so it
+          is not clamped. Applies only to the surplus provider and the models ticked below.
+        </div>
+
+        <div class="field">
+          <div class="field-label">
+            <div class="field-title">Enable compatibility fixes</div>
+            <div class="field-description">On by default. While off, every request passes through unchanged.</div>
+          </div>
+          <div class="field-control">
+            <label class="toggle">
+              <input type="checkbox" x-model="config.compat_enabled" />
+              <span class="toggler"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="section-title">Models and effort</div>
+        <div class="section-description">
+          The models your API_KEY_SURPLUS offers. Only advertised effort levels are listed; models
+          without xhigh default to their own default effort.
+        </div>
+
+        <template x-if="$store.neonSettings?.loading">
+          <div class="section-description">Loading models...</div>
+        </template>
+        <template x-if="$store.neonSettings?.message">
+          <div class="section-description" x-text="$store.neonSettings.message"></div>
+        </template>
+        <template x-if="$store.neonSettings?.note">
+          <div class="section-description" x-text="$store.neonSettings.note"></div>
+        </template>
+
+        <template x-for="m in ($store.neonSettings?.models || [])" :key="m.id">
+          <div class="field">
+            <div class="field-label">
+              <label class="field-title" style="display:flex; gap:0.5em; align-items:center;">
+                <input type="checkbox"
+                       :checked="$store.neonSettings.isSelected(config, m.id)"
+                       @change="$store.neonSettings.toggle(config, m.id)" />
+                <span x-text="m.id"></span>
+              </label>
+              <div class="field-description" x-show="m.warning" x-text="m.warning"></div>
+              <div class="field-description" x-show="!$store.neonSettings.hasEfforts(m)">No reasoning effort control for this model.</div>
+            </div>
+            <div class="field-control">
+              <template x-if="$store.neonSettings.hasEfforts(m)">
+                <select :value="$store.neonSettings.effortFor(config, m)"
+                        @change="$store.neonSettings.setEffort(config, m, $event.target.value)">
+                  <template x-for="level in m.supported_efforts" :key="level">
+                    <option :value="level" :selected="level === $store.neonSettings.effortFor(config, m)"
+                            x-text="level === m.default_effort ? level + ' (model default)' : level"></option>
+                  </template>
+                </select>
+              </template>
+            </div>
+          </div>
+        </template>
+
+        <div class="section-title">Surplus visor</div>
+        <div class="section-description">
+          Sidebar card showing remaining credit, runway, spend pace, cache hit rate and savings per model.
+          While off, the plugin makes no requests to Surplus for the visor.
+        </div>
+
+        <div class="field">
+          <div class="field-label">
+            <div class="field-title">Show the visor</div>
+            <div class="field-description">Independent of the compatibility fixes above. Reload the page after changing.</div>
+          </div>
+          <div class="field-control">
+            <label class="toggle">
+              <input type="checkbox" x-model="config.visor_enabled" />
+              <span class="toggler"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-label">
+            <div class="field-title">Green threshold (USD)</div>
+            <div class="field-description">Credit at or above this shows green.</div>
+          </div>
+          <div class="field-control">
+            <input type="number" min="0" step="1" x-model.number="config.threshold_green_usd" />
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-label">
+            <div class="field-title">Red threshold (USD)</div>
+            <div class="field-description">Credit below this shows red. Between the two shows yellow.</div>
+          </div>
+          <div class="field-control">
+            <input type="number" min="0" step="1" x-model.number="config.threshold_red_usd" />
+          </div>
+        </div>
+
+        <template x-if="$store.neonSettings?.thresholdError(config)">
+          <div class="section-description" style="color: var(--color-error, #e5534b); font-weight: 600;"
+               x-text="$store.neonSettings.thresholdError(config)"></div>
+        </template>
+
+        <div class="field">
+          <div class="field-label">
+            <div class="field-title">Default range</div>
+            <div class="field-description">The card also has 7d / 30d / 90d buttons. 90d shows account totals only; Surplus gives no per-model figures for it.</div>
+          </div>
+          <div class="field-control">
+            <select x-model="config.default_range">
+              <option value="7d">7 days</option>
+              <option value="30d">30 days</option>
+              <option value="90d">90 days</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-label">
+            <div class="field-title">Poll interval (seconds)</div>
+            <div class="field-description">How often the card refreshes. Clamped to 30-3600.</div>
+          </div>
+          <div class="field-control">
+            <input type="number" min="30" max="3600" step="30" x-model.number="config.refresh_interval_seconds" />
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-label">
+            <div class="field-title">Cache floor (seconds)</div>
+            <div class="field-description">Minimum time between Surplus requests, even when the refresh icon is clicked. Clamped to 5-600.</div>
+          </div>
+          <div class="field-control">
+            <input type="number" min="5" max="600" step="5" x-model.number="config.cache_seconds" />
+          </div>
+        </div>
+
+        <div class="section-title">Credentials</div>
+        <div class="section-description">
+          Read from <code>.env</code>, never stored here: <code>API_KEY_SURPLUS</code>.
+        </div>
+      </div>
+    </template>
+  </div>
+</body>
+</html>

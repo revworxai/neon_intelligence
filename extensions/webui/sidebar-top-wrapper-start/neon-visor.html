@@ -1,0 +1,236 @@
+<html>
+<head>
+  <script type="module" src="/plugins/neon_intelligence/webui/visor-store.js"></script>
+</head>
+
+<body>
+  <!--
+    Lifecycle hooks live on an always-mounted wrapper (MixRoute lesson): putting them
+    inside the enabled template deadlocks, because nothing renders until a poll
+    succeeds. The backend gate answers `enabled: false` without contacting Surplus,
+    so a disabled visor costs zero upstream requests and the store stops polling.
+  -->
+  <div
+    x-data
+    x-create="$store.neonVisor?.onOpen()"
+    x-destroy="$store.neonVisor?.cleanup()"
+  >
+    <template x-if="$store.neonVisor && $store.neonVisor.response?.enabled">
+      <section
+        class="neon-visor"
+        :class="{ loading: $store.neonVisor.loading, stale: $store.neonVisor.showStaleMark() }"
+        :title="$store.neonVisor.tooltip()"
+      >
+        <div class="neon-visor-body">
+          <!-- Header: logo tinted by state colour, title, actions. -->
+          <div class="neon-visor-head">
+            <span
+              class="neon-visor-logo"
+              :class="`state-${$store.neonVisor.colourClass()}`"
+              aria-hidden="true"
+            ></span>
+            <span class="neon-visor-label">Surplus</span>
+            <template x-if="$store.neonVisor.showStaleMark()">
+              <span class="neon-visor-stale" aria-label="reading is out of date">*</span>
+            </template>
+            <div class="neon-visor-actions">
+              <button
+                type="button"
+                class="neon-visor-icon"
+                @click="$store.neonVisor.refresh({ force: true })"
+                :disabled="$store.neonVisor.loading"
+                title="Refresh"
+                aria-label="Refresh Surplus visor"
+              >
+                <span class="material-symbols-outlined" :class="{ spinning: $store.neonVisor.loading }">refresh</span>
+              </button>
+              <button
+                type="button"
+                class="neon-visor-icon"
+                @click="$store.neonVisor.openSettings()"
+                title="Settings"
+                aria-label="Open Neon Intelligence settings"
+              >
+                <span class="material-symbols-outlined">tune</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Credits / Runway -->
+          <div class="neon-visor-row">
+            <span class="neon-visor-cell">
+              <span class="neon-visor-key">Credits</span>
+              <span class="neon-visor-value" x-text="$store.neonVisor.balanceLabel()"></span>
+            </span>
+            <span class="neon-visor-cell align-right">
+              <span class="neon-visor-key">Runway</span>
+              <span class="neon-visor-value" x-text="$store.neonVisor.runwayLabel()"></span>
+            </span>
+          </div>
+
+          <!-- Balance against the green threshold; same colour as the logo. -->
+          <div
+            class="neon-visor-bar"
+            role="img"
+            :aria-label="$store.neonVisor.balanceAria()"
+          >
+            <span
+              class="neon-visor-bar-fill"
+              :class="`state-${$store.neonVisor.colourClass()}`"
+              :style="`width: ${$store.neonVisor.balanceBarWidth()}%`"
+            ></span>
+          </div>
+
+          <!-- Spend pace / Range selector -->
+          <div class="neon-visor-row subtle">
+            <span class="neon-visor-cell">
+              <span class="neon-visor-key">Pace</span>
+              <span class="neon-visor-sub" x-text="$store.neonVisor.paceLabel()"></span>
+            </span>
+            <span class="neon-visor-cell align-right">
+              <span class="neon-visor-key">Range</span>
+              <span class="neon-visor-ranges" role="group" aria-label="Visor range">
+                <template x-for="r in $store.neonVisor.ranges()" :key="r">
+                  <button
+                    type="button"
+                    class="neon-visor-range"
+                    :class="{ active: r === $store.neonVisor.currentRange() }"
+                    :aria-pressed="r === $store.neonVisor.currentRange()"
+                    :disabled="$store.neonVisor.loading"
+                    @click="$store.neonVisor.selectRange(r)"
+                    x-text="r"
+                  ></button>
+                </template>
+              </span>
+            </span>
+          </div>
+
+          <!-- Cache hit / Saved vs direct -->
+          <div class="neon-visor-row subtle">
+            <span class="neon-visor-cell">
+              <span class="neon-visor-key">Cache hit</span>
+              <span class="neon-visor-sub" x-text="$store.neonVisor.hitRateLabel()"></span>
+            </span>
+            <span class="neon-visor-cell align-right">
+              <span class="neon-visor-key">Saved vs direct</span>
+              <span class="neon-visor-sub" x-text="$store.neonVisor.savedLabel()"></span>
+            </span>
+          </div>
+
+          <!-- Spend in range / Cache savings in range -->
+          <div class="neon-visor-row subtle">
+            <span class="neon-visor-cell">
+              <span class="neon-visor-key" x-text="`Spend ${$store.neonVisor.currentRange()}`"></span>
+              <span class="neon-visor-sub" x-text="$store.neonVisor.spendLabel()"></span>
+            </span>
+            <span class="neon-visor-cell align-right">
+              <span class="neon-visor-key" x-text="`Cache saved ${$store.neonVisor.currentRange()}`"></span>
+              <span class="neon-visor-sub" x-text="$store.neonVisor.cacheSavedLabel()"></span>
+            </span>
+          </div>
+
+          <!-- Per-model table (7d/30d) or the 90d note. -->
+          <template x-if="$store.neonVisor.modelRows().length">
+            <div class="neon-visor-models">
+              <div class="neon-visor-mrow head">
+                <span>Model</span><span>Cost</span><span>Saved</span><span>Hit</span>
+              </div>
+              <template x-for="row in $store.neonVisor.modelRows()" :key="row.model">
+                <div class="neon-visor-mrow" :title="`${row.model}: ${row.requests} requests`">
+                  <span class="neon-visor-model" x-text="row.model"></span>
+                  <span x-text="row.cost"></span>
+                  <span x-text="row.saved"></span>
+                  <span x-text="row.hit"></span>
+                </div>
+              </template>
+            </div>
+          </template>
+          <template x-if="$store.neonVisor.perModelNote()">
+            <span class="neon-visor-note" x-text="$store.neonVisor.perModelNote()"></span>
+          </template>
+        </div>
+      </section>
+    </template>
+  </div>
+</body>
+
+<style>
+  .neon-visor {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.5rem 0.65rem;
+    /* Same bottom clearance as the MixRoute visor (chat_search pulls the
+       quick-actions toolbar up by 1.25rem). Rechecked in the browser at Checkpoint B. */
+    margin: 0 0 1.75rem 0;
+    border-radius: 0.5rem;
+    background: var(--color-panel, #1e1e1e);
+    border: 1px solid var(--color-border, rgba(255, 255, 255, 0.08));
+    font-size: 0.8rem;
+  }
+  .neon-visor-body { display: flex; flex-direction: column; gap: 0.3rem; width: 100%; color: inherit; text-align: left; }
+  .neon-visor-head { display: flex; align-items: center; gap: 0.4rem; width: 100%; }
+  .neon-visor-row { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; width: 100%; }
+  .neon-visor-cell { display: flex; flex-direction: column; gap: 0.05rem; min-width: 0; }
+  .neon-visor-cell.align-right { align-items: flex-end; text-align: right; }
+  .neon-visor-key { font-size: 0.65rem; opacity: 0.6; white-space: nowrap; }
+  .neon-visor-row.subtle .neon-visor-key { opacity: 0.5; }
+  .neon-visor-sub { font-size: 0.72rem; font-variant-numeric: tabular-nums; opacity: 0.85; white-space: nowrap; }
+  .neon-visor-value { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .neon-visor-label { flex: 1 1 auto; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; opacity: 0.85; }
+  .neon-visor-stale { flex: 0 0 auto; opacity: 0.6; font-weight: 700; }
+
+  .neon-visor-bar { width: 100%; height: 0.3rem; border-radius: 0.15rem; background: var(--color-border, rgba(255, 255, 255, 0.1)); overflow: hidden; }
+  .neon-visor-bar-fill { display: block; height: 100%; border-radius: 0.15rem; background: var(--color-text-muted, #888); transition: width 0.3s ease; }
+  .neon-visor-bar-fill.state-green { background: #4ad80d; }
+  .neon-visor-bar-fill.state-yellow { background: #ffb300; }
+  .neon-visor-bar-fill.state-red { background: #ef5350; }
+  .neon-visor-bar-fill.state-unknown { background: var(--color-text-muted, #888); }
+
+  /* Surplus mark as a white alpha mask, tinted by currentColor (MixRoute treatment). */
+  .neon-visor-logo {
+    display: inline-block;
+    flex: 0 0 auto;
+    width: 0.95rem;
+    height: 0.95rem;
+    background-color: currentColor;
+    -webkit-mask: url("/plugins/neon_intelligence/webui/assets/surplus-logo.png") center / contain no-repeat;
+    mask: url("/plugins/neon_intelligence/webui/assets/surplus-logo.png") center / contain no-repeat;
+  }
+  .neon-visor-logo.state-green { color: #4ad80d; }
+  .neon-visor-logo.state-yellow { color: #ffb300; }
+  .neon-visor-logo.state-red { color: #ef5350; }
+  .neon-visor-logo.state-unknown { color: var(--color-text-muted, #888); }
+
+  .neon-visor-actions { display: inline-flex; align-items: center; gap: 0.1rem; flex: 0 0 auto; margin-left: auto; }
+  .neon-visor-icon {
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 0.15rem; background: none; border: none; border-radius: 0.25rem;
+    color: inherit; opacity: 0.6; cursor: pointer;
+  }
+  .neon-visor-icon:hover:not(:disabled) { opacity: 1; background: var(--color-border, rgba(255, 255, 255, 0.08)); }
+  .neon-visor-icon:disabled { cursor: default; opacity: 0.3; }
+  .neon-visor-icon .material-symbols-outlined { font-size: 1rem; line-height: 1; }
+  .neon-visor-icon .material-symbols-outlined.spinning { animation: neon-visor-spin 0.9s linear infinite; }
+  @keyframes neon-visor-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+  .neon-visor-ranges { display: inline-flex; gap: 0.15rem; }
+  .neon-visor-range {
+    padding: 0 0.3rem; font-size: 0.65rem; line-height: 1.3;
+    background: none; color: inherit; opacity: 0.6; cursor: pointer;
+    border: 1px solid var(--color-border, rgba(255, 255, 255, 0.12)); border-radius: 0.25rem;
+  }
+  .neon-visor-range.active { opacity: 1; font-weight: 600; background: var(--color-border, rgba(255, 255, 255, 0.1)); }
+  .neon-visor-range:disabled { cursor: default; }
+
+  .neon-visor-models { display: flex; flex-direction: column; gap: 0.1rem; margin-top: 0.15rem; padding-top: 0.25rem; border-top: 1px solid var(--color-border, rgba(255, 255, 255, 0.08)); }
+  .neon-visor-mrow { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 0.4rem; font-size: 0.65rem; font-variant-numeric: tabular-nums; }
+  .neon-visor-mrow > span:not(:first-child) { text-align: right; white-space: nowrap; }
+  .neon-visor-mrow.head { opacity: 0.5; }
+  .neon-visor-model { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; opacity: 0.85; }
+  .neon-visor-note { font-size: 0.65rem; opacity: 0.6; }
+
+  .neon-visor.loading .neon-visor-value { opacity: 0.55; }
+  .neon-visor.stale { border-style: dashed; }
+</style>
+</html>

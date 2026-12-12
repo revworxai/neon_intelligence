@@ -1,0 +1,27 @@
+# Default configuration for Neon Intelligence. User changes land in config.json.
+# No credentials here: the plugin reads API_KEY_SURPLUS from /a0/usr/.env.
+
+# Compatibility fixes (tool_choice auto, native MCP trimming, per-model effort).
+# Acts only on provider `surplus`, models in compat_models, Responses transport.
+compat_enabled: true
+# Model ids from GET /v1/models for this key. Empty until chosen in settings;
+# gemini-4-neon is preselected there only if the key offers it.
+compat_models: []
+# Per-model effort, e.g. {gemini-4-neon: xhigh}. Missing entries resolve to xhigh
+# if advertised, otherwise the model's default_effort. Unadvertised levels are never sent.
+efforts: {}
+# Internal: set by the settings pane once the gemini-4-neon preselection has been
+# offered, so clearing every model later does not re-tick it. Not user-facing.
+_neon_preselected: false
+
+# Visor. Off means zero Surplus requests (gate enforced server-side).
+visor_enabled: true
+# Remaining-credit colour thresholds (USD): green at or above green, red below red.
+# Defaults follow mixroute_gateway; must satisfy red < green.
+threshold_green_usd: 100
+threshold_red_usd: 25
+# Default range for the visor: 7d, 30d or 90d (90d has no per-model rows).
+default_range: 7d
+# Widget poll interval and server-side floor between upstream calls (seconds).
+refresh_interval_seconds: 300
+cache_seconds: 45

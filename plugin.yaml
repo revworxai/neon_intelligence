@@ -1,0 +1,12 @@
+# Manifest for the Neon Intelligence plugin.
+# `name` must match the installed directory name.
+name: neon_intelligence
+title: Neon Intelligence
+description: Makes Gemini 4 Neon work in Agent Zero Responses mode through Surplus Intelligence (tool choice, MCP trimming, per-model effort) and shows a Surplus credit, savings and cache visor. Requires the surplus_intelligence plugin.
+version: 0.1.0
+author: Dale Smith
+settings_sections:
+  - external
+per_project_config: false
+per_agent_config: false
+always_enabled: false

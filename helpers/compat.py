@@ -1,0 +1,152 @@
+"""Pure compatibility logic for Gemini 4 Neon through Surplus in Responses mode.
+
+No framework imports: the extension passes in everything it needs, so the
+stdlib unittest suite covers this module without Agent Zero loaded. Each fix is
+a separate function so it can be dropped alone if the upstream drafts land.
+"""
+
+PREFERRED_EFFORT = 'xhigh'
+
+
+def normalize_model_id(model_id):
+    value = str(model_id or '').strip()
+    if value.startswith('surplus/'):
+        value = value[len('surplus/'):]
+    return value
+
+
+def is_match(provider, model_id, api_mode, compat_models, responses_aliases):
+    if str(provider or '').strip() != 'surplus':
+        return False
+    if str(api_mode or '').strip().lower() not in responses_aliases:
+        return False
+    return normalize_model_id(model_id) in set(compat_models or [])
+
+
+def force_tool_choice_auto(kwargs):
+    # Forced 'required' yields empty {} calls on G4N (6/6 empty vs 6/6 correct).
+    kwargs['tool_choice'] = 'auto'
+
+
+def _tool_name(tool):
+    if not isinstance(tool, dict):
+        return ''
+    name = tool.get('name')
+    if not name and isinstance(tool.get('function'), dict):
+        name = tool['function'].get('name')
+    return str(name or '')
+
+
+def trim_mcp_tools(tools, name_map, is_mcp):
+    """Remove native MCP function tools in place; return how many were removed.
+
+    In place matters: agent.py reads call_data['a0_responses_function_tools']
+    back after the hook, so the same list object must carry the change.
+    Names absent from the map are kept, since we cannot prove they are MCP.
+    """
+    if not tools:
+        return 0
+    name_map = name_map or {}
+    keep = []
+    for tool in tools:
+        a0_name = name_map.get(_tool_name(tool))
+        if a0_name and is_mcp(a0_name):
+            continue
+        keep.append(tool)
+    removed = len(tools) - len(keep)
+    if removed:
+        tools[:] = keep
+    return removed
+
+
+def resolve_effort(model_id, efforts, catalog):
+    """Return the effort level to send, or None to leave the request alone.
+
+    Never returns a level the model does not advertise.
+    """
+    entry = (catalog or {}).get(normalize_model_id(model_id))
+    if not entry:
+        return None
+    supported = list(entry.get('supported_efforts') or [])
+    if not supported:
+        return None
+    default = entry.get('default_effort')
+    efforts = efforts if isinstance(efforts, dict) else {}
+    stored = efforts.get(normalize_model_id(model_id))
+    if stored in supported:
+        return stored
+    if stored is None and PREFERRED_EFFORT in supported:
+        return PREFERRED_EFFORT
+    if default in supported:
+        return default
+    return None
+
+
+def catalog_knows(model_id, catalog):
+    """True when the catalog has an entry for this model (its efforts are known)."""
+    return bool((catalog or {}).get(normalize_model_id(model_id)))
+
+
+def _kept_tools(tools, name_map, is_mcp):
+    """Pure: return the list trim_mcp_tools would keep, without mutating anything."""
+    name_map = name_map or {}
+    keep = []
+    for tool in tools or []:
+        a0_name = name_map.get(_tool_name(tool))
+        if a0_name and is_mcp(a0_name):
+            continue
+        keep.append(tool)
+    return keep
+
+
+def apply_effort(kwargs, level):
+    # The transport clamps reasoning_effort (xhigh -> high); extra_body reaches
+    # the wire unclamped. Copy extra_body so a shared dict is never mutated.
+    if not level:
+        return
+    kwargs.pop('reasoning_effort', None)
+    extra_body = dict(kwargs.get('extra_body') or {})
+    reasoning = dict(extra_body.get('reasoning') or {})
+    reasoning['effort'] = level
+    extra_body['reasoning'] = reasoning
+    kwargs['extra_body'] = extra_body
+
+
+def apply_to_call(call_data, config, catalog, name_map, is_mcp, responses_aliases):
+    """Apply all fixes to one chat_model_call_before payload.
+
+    Returns a summary dict when the call matched, or None when it was left
+    untouched. The gate is strict (`is True`) so a malformed config value never
+    turns the fixes on.
+    """
+    config = config or {}
+    if config.get('compat_enabled') is not True:
+        return None
+    model = call_data.get('model')
+    kwargs = getattr(model, 'kwargs', None)
+    if not isinstance(kwargs, dict):
+        return None
+    conf = getattr(model, 'a0_model_conf', None)
+    provider = getattr(conf, 'provider', '')
+    model_id = getattr(conf, 'name', '')
+    if not is_match(provider, model_id, kwargs.get('a0_api_mode'), config.get('compat_models'), responses_aliases):
+        return None
+    # Compute everything first: an exception here leaves the call untouched.
+    tools = call_data.get('a0_responses_function_tools')
+    keep = _kept_tools(tools, name_map, is_mcp)
+    level = resolve_effort(model_id, config.get('efforts'), catalog)
+    # Q1: the catalog knows this model but no advertised level resolves, so the
+    # preset's own reasoning_effort may be unadvertised; never send it.
+    drop_preset_effort = level is None and catalog_knows(model_id, catalog)
+    # Then mutate. None of the steps below can raise on a dict and a list.
+    force_tool_choice_auto(kwargs)
+    removed = 0
+    if tools:
+        removed = len(tools) - len(keep)
+        if removed:
+            tools[:] = keep  # in place: agent.py reads the same list object back
+    if level:
+        apply_effort(kwargs, level)
+    elif drop_preset_effort:
+        kwargs.pop('reasoning_effort', None)
+    return {'model': normalize_model_id(model_id), 'removed_tools': removed, 'effort': level}
