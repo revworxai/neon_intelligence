@@ -127,6 +127,19 @@ class HookTests(unittest.TestCase):
         self.assertEqual(call['model'].kwargs['tool_choice'], 'auto')
         self.assertEqual(call['model'].kwargs['extra_body'], {'reasoning': {'effort': 'xhigh'}})
 
+    def test_matched_call_enriches_sparse_schemas(self):
+        # Fix 4: the hook passes the plugin's schema sets into apply_to_call.
+        self.client.outcome = 'ok'
+        self.client.catalog = {'gemini-4-neon': {'supported_efforts': ['xhigh', 'high'], 'default_effort': 'high'}}
+        call = _call()
+        tools = call['a0_responses_function_tools']
+        tools[0]['parameters'] = {'type': 'object', 'additionalProperties': True}
+        self._run(call)
+        self.assertIs(call['a0_responses_function_tools'], tools)
+        params = tools[0]['parameters']
+        self.assertIn('text', params.get('properties', {}))
+        self.assertEqual(params.get('required'), ['text'])
+
     def test_apply_exception_passes_call_through_and_logs_type_only(self):
         # TE 1: a raising compat helper must leave the call untouched and never echo the message.
         self.hook._modules['compat'] = SimpleNamespace(

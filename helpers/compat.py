@@ -112,12 +112,69 @@ def apply_effort(kwargs, level):
     kwargs['extra_body'] = extra_body
 
 
-def apply_to_call(call_data, config, catalog, name_map, is_mcp, responses_aliases):
+def _enriched_entry(entry, props, required):
+    """Return a merged copy of one tool entry, or None when nothing changes."""
+    import copy
+    params = entry.get('parameters')
+    if not isinstance(params, dict):
+        return None
+    existing = params.get('properties', {})
+    current_req = params.get('required', [])
+    if not isinstance(existing, dict) or not isinstance(current_req, list):
+        return None
+    merged = dict(existing)
+    for name, prop in props.items():
+        if name not in merged:
+            merged[name] = copy.deepcopy(prop)
+    new_req = list(current_req)
+    for name in required or []:
+        if name in merged and name not in new_req:
+            new_req.append(name)
+    if len(merged) == len(existing) and new_req == current_req:
+        return None
+    new_params = dict(params)
+    new_params['properties'] = merged
+    if new_req != current_req:
+        new_params['required'] = new_req
+    new_entry = dict(entry)
+    new_entry['parameters'] = new_params
+    return new_entry
+
+
+def enrich_tool_schemas(tools, name_map, tool_properties, tool_required):
+    """Fix 4: merge complete argument schemas into sparse native tool entries.
+
+    Pure: never mutates `tools`, `name_map` or the property sets. Matches only
+    native names that `name_map` resolves to an in-scope Agent Zero tool, so MCP
+    and unknown tools are never touched. Merge-only: existing properties
+    (including the policy action enum) win, `required` only grows, and only
+    with declared names. Returns a new list, or None when nothing changes.
+    """
+    if not tools or not isinstance(name_map, dict):
+        return None
+    out, changed = [], False
+    for entry in tools:
+        new = None
+        if isinstance(entry, dict):
+            a0_name = name_map.get(entry.get('name'))
+            if a0_name in tool_properties:
+                new = _enriched_entry(entry, tool_properties[a0_name], tool_required.get(a0_name))
+        if new is None:
+            out.append(entry)
+        else:
+            out.append(new)
+            changed = True
+    return out if changed else None
+
+
+def apply_to_call(call_data, config, catalog, name_map, is_mcp, responses_aliases,
+                  tool_properties=None, tool_required=None):
     """Apply all fixes to one chat_model_call_before payload.
 
     Returns a summary dict when the call matched, or None when it was left
     untouched. The gate is strict (`is True`) so a malformed config value never
-    turns the fixes on.
+    turns the fixes on. Passing `tool_properties` enables fix 4 (schema
+    enrichment) on the post-trim tool list; omitting it keeps v0.1.0 behaviour.
     """
     config = config or {}
     if config.get('compat_enabled') is not True:
@@ -138,15 +195,24 @@ def apply_to_call(call_data, config, catalog, name_map, is_mcp, responses_aliase
     # Q1: the catalog knows this model but no advertised level resolves, so the
     # preset's own reasoning_effort may be unadvertised; never send it.
     drop_preset_effort = level is None and catalog_knows(model_id, catalog)
+    # Fix 4 is computed on the post-trim list, still before any mutation.
+    enriched = None
+    if tool_properties is not None and tools:
+        enriched = enrich_tool_schemas(keep, name_map, tool_properties, tool_required or {})
+    enriched_count = sum(1 for a, b in zip(keep, enriched) if a is not b) if enriched else 0
     # Then mutate. None of the steps below can raise on a dict and a list.
     force_tool_choice_auto(kwargs)
     removed = 0
     if tools:
         removed = len(tools) - len(keep)
-        if removed:
-            tools[:] = keep  # in place: agent.py reads the same list object back
+        final = enriched if enriched is not None else keep
+        if removed or enriched is not None:
+            tools[:] = final  # in place: agent.py reads the same list object back
     if level:
         apply_effort(kwargs, level)
     elif drop_preset_effort:
         kwargs.pop('reasoning_effort', None)
-    return {'model': normalize_model_id(model_id), 'removed_tools': removed, 'effort': level}
+    summary = {'model': normalize_model_id(model_id), 'removed_tools': removed, 'effort': level}
+    if tool_properties is not None:
+        summary['enriched_tools'] = enriched_count
+    return summary

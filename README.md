@@ -51,6 +51,9 @@ Every other request is left untouched. On a matching call the plugin:
 | Sets `tool_choice: auto` | A forced tool choice made G4N return empty or malformed tool calls |
 | Removes native MCP tools from the Responses tool list | Agent Zero sends every MCP tool natively in Responses mode; with many MCP servers the request can exceed the model's limit and fail. Only tools Agent Zero identifies as MCP are removed; unknown tools are kept. Calling MCP tools from a matched G4N chat has not been tested yet |
 | Sends effort as `extra_body.reasoning.effort` and removes `reasoning_effort` | Otherwise the effort can be clamped below what you chose |
+| Fills in missing argument properties for `text_editor`, `parallel`, `response`, `browser`, `scheduler` and `office_artifact` (since v0.2.0) | Agent Zero sends these tools with stub schemas that declare only `action`, or nothing for `response`. When G4N had to put file content into undeclared fields, it often returned calls carrying only `action`, and then repeated them. With the fields declared, this stopped |
+
+Schema enrichment only adds properties that are missing. It keeps each tool's `action` list exactly as Agent Zero's tool policy built it, never adds a tool the policy removed, and marks only `action` and `path` (for `text_editor`) and `text` (for `response`) as required. If a future Agent Zero release ships complete schemas for these tools, this fix changes nothing.
 
 The edits are idempotent, and any error in the hook passes the call through unchanged.
 

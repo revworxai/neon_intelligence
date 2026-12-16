@@ -91,6 +91,7 @@ class NeonCompat(Extension):
                 return
             catalog = await _get_catalog()
             name_map = self.agent.get_data(Agent.DATA_NAME_RESPONSES_TOOL_NAME_MAP) or {}
+            schemas = _helper('schemas')
             summary = compat.apply_to_call(
                 call_data,
                 config,
@@ -98,11 +99,14 @@ class NeonCompat(Extension):
                 name_map,
                 lambda name: bool(canonical_mcp_id(name)),
                 RESPONSES_ALIASES,
+                tool_properties=schemas.TOOL_PROPERTIES,
+                tool_required=schemas.TOOL_REQUIRED,
             )
             if summary:
                 _log_once(
                     'applied:' + summary['model'],
-                    f"compat applied to {summary['model']}: removed {summary['removed_tools']} MCP tools, effort {summary['effort']}",
+                    f"compat applied to {summary['model']}: removed {summary['removed_tools']} MCP tools, "
+                    f"enriched {summary.get('enriched_tools', 0)} tool schemas, effort {summary['effort']}",
                 )
         except Exception as err:
             # Type only: exception text can carry URLs or credentials.

@@ -12,7 +12,7 @@
 
   | Capability | Toggle | Depends on |
   | --- | --- | --- |
-  | Compatibility fixes (tool choice, MCP trimming, per-model effort) | `compat_enabled` | `surplus_intelligence` provider |
+  | Compatibility fixes (tool choice, MCP trimming, per-model effort, native schema enrichment) | `compat_enabled` | `surplus_intelligence` provider |
   | Visor | `visor_enabled` | `API_KEY_SURPLUS` only |
 
 - Not owned here:
@@ -30,6 +30,7 @@
 - Never edit `surplus_intelligence` or core files. If `surplus_intelligence` is missing or disabled, show a visible warning.
 - The compat hook acts only on provider `surplus`, a model in `compat_models`, and the Responses transport. Every other request stays byte-identical. Kwargs edits must be idempotent and must copy nested dicts (`extra_body`, `reasoning`) before writing, so shared preset data is never mutated.
 - Effort: per model, sent as `extra_body.reasoning.effort` with `reasoning_effort` removed. Never send a level the model does not advertise in `/v1/models` `supported_efforts`; fall back to its `default_effort`.
+- Schema enrichment: property sets live in `helpers/schemas.py`, keyed by Agent Zero tool name, for `text_editor`, `parallel`, `response`, `browser`, `scheduler` and `office_artifact`. Every property must map to an argument the tool's source actually reads (`tests/test_schemas.py` checks this against the real tool files). Merge only: never supply or change `action` or its enum, never add a tool the policy removed, never touch MCP or unmatched tools, and add to `required` only names declared after the merge (`text_editor`: `action`, `path`; `response`: `text`). Compute the result fully before mutating the call, and return no change when nothing is missing, so complete upstream schemas make this a no-op.
 - The model list is derived from `GET /v1/models` with `API_KEY_SURPLUS`, which Surplus filters per key. Never hard-code it.
 - No seller setting: routing stays unpinned; sellers are managed in the Surplus dashboard.
 - Visor: `visor_enabled is True` is checked server-side before any network call, so off means zero Surplus requests. GET only, no redirects followed, reads capped at 2 MB. `null` displays as n/a, never as zero. Upstream error strings are never echoed. A failed poll never overwrites stored history.
@@ -60,7 +61,10 @@
 
 ```bash
 # Unit tests: stdlib unittest, no network. Run from the Agent Zero root with the
-# framework Python (in Docker: /opt/venv-a0/bin/python). Expect: OK (139 tests)
+# framework Python (in Docker: /opt/venv-a0/bin/python). Expect: OK (172 tests).
+# test_properties_match_tool_source must run, not skip, before a release: it finds
+# Agent Zero via NEON_A0_ROOT, the install location, or /a0. A copy of the plugin
+# must keep the directory name neon_intelligence (test_manifest checks it).
 python -m unittest discover -s usr/plugins/neon_intelligence/tests -t usr/plugins/neon_intelligence
 # JS syntax, from the plugin directory
 node --check webui/visor-store.js
