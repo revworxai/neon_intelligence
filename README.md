@@ -62,16 +62,29 @@ The edits are idempotent, and any error in the hook passes the call through unch
 Each ticked model has its own effort setting. The model list comes live from Surplus
 `GET /v1/models` for your key, so it only shows models your key can use.
 
-- Default: `xhigh` if the model advertises it, otherwise the model's own default effort.
-- A level the model does not advertise is never sent; the model's default is used instead.
+Since v0.2.1 this setting is a default. The plugin sends the first level the model
+advertises, in this order:
 
-Example preset for G4N (chat model):
+| Order | Source |
+| --- | --- |
+| 1 | The composer `/effort` setting (top-level `reasoning_effort`) |
+| 2 | The preset's `extra_body.reasoning.effort` |
+| 3 | The per-model effort in this settings pane |
+| 4 | `xhigh` if the model advertises it, otherwise the model's own default effort |
+
+- A level the model does not advertise is never sent; the next source is used instead.
+- Set a preset's level in `extra_body.reasoning.effort`, not top-level `reasoning_effort`, which is treated as a composer setting.
+
+Example preset for G4N at `high` (chat model):
 
 ```yaml
 provider: surplus
 name: gemini-4-neon
 kwargs:
-  a0_api_mode: responses
+  a0_api_mode: responses   # required: the plugin acts only in Responses mode
+  extra_body:
+    reasoning:
+      effort: high         # optional; omit to use the plugin default
 ```
 
 ## Visor
@@ -106,7 +119,7 @@ kept in `data/visor_state.json` (gitignored); a failed poll never overwrites it.
 | --- | --- | --- |
 | `compat_enabled` | `true` | Turn the compatibility fixes on or off |
 | `compat_models` | `[]` | Models the fixes apply to |
-| `efforts` | `{}` | Per-model effort, for example `gemini-4-neon: xhigh` |
+| `efforts` | `{}` | Per-model default effort, for example `gemini-4-neon: xhigh`; a preset or composer level wins |
 | `visor_enabled` | `true` | Show the visor |
 | `threshold_green_usd` | `100` | Green at or above this balance |
 | `threshold_red_usd` | `25` | Red below this balance |

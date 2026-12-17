@@ -75,7 +75,7 @@ const model = {
     config._neon_preselected = true;
   },
 
-  // Effort shown in the select: stored if still advertised, else what the hook will send.
+  // Effort shown in the select: stored if still advertised, else the fallback the hook sends when no preset or composer level applies.
   effortFor(config, m) {
     const stored = config?.efforts?.[m.id];
     return m.supported_efforts.includes(stored) ? stored : m.resolved_effort || "";

@@ -29,7 +29,8 @@
 - Never ship `conf/model_providers.yaml` or any `surplus` provider entry. Provider files merge by id and would overwrite `surplus_intelligence`.
 - Never edit `surplus_intelligence` or core files. If `surplus_intelligence` is missing or disabled, show a visible warning.
 - The compat hook acts only on provider `surplus`, a model in `compat_models`, and the Responses transport. Every other request stays byte-identical. Kwargs edits must be idempotent and must copy nested dicts (`extra_body`, `reasoning`) before writing, so shared preset data is never mutated.
-- Effort: per model, sent as `extra_body.reasoning.effort` with `reasoning_effort` removed. Never send a level the model does not advertise in `/v1/models` `supported_efforts`; fall back to its `default_effort`.
+- Effort: the first level the model advertises in `/v1/models` `supported_efforts` wins, in this order: top-level `reasoning_effort` (composer `/effort`), the preset's `extra_body.reasoning.effort`, the plugin `efforts` map (a default, not an override), then `xhigh` if advertised or the model's `default_effort`. The winner is sent as `extra_body.reasoning.effort` with `reasoning_effort` removed. Never send an unadvertised level; when nothing resolves and the catalog knows the model, remove both effort fields. When the catalog is unknown, leave effort untouched. `helpers/compat.py` `resolve_effort_for_request` owns this order; `tests/test_effort_precedence.py` covers it.
+- The `applied` log line prints once per model and effort level and names the source (composer, preset, plugin default, model default).
 - Schema enrichment: property sets live in `helpers/schemas.py`, keyed by Agent Zero tool name, for `text_editor`, `parallel`, `response`, `browser`, `scheduler` and `office_artifact`. Every property must map to an argument the tool's source actually reads (`tests/test_schemas.py` checks this against the real tool files). Merge only: never supply or change `action` or its enum, never add a tool the policy removed, never touch MCP or unmatched tools, and add to `required` only names declared after the merge (`text_editor`: `action`, `path`; `response`: `text`). Compute the result fully before mutating the call, and return no change when nothing is missing, so complete upstream schemas make this a no-op.
 - The model list is derived from `GET /v1/models` with `API_KEY_SURPLUS`, which Surplus filters per key. Never hard-code it.
 - No seller setting: routing stays unpinned; sellers are managed in the Surplus dashboard.
@@ -61,7 +62,7 @@
 
 ```bash
 # Unit tests: stdlib unittest, no network. Run from the Agent Zero root with the
-# framework Python (in Docker: /opt/venv-a0/bin/python). Expect: OK (172 tests).
+# framework Python (in Docker: /opt/venv-a0/bin/python). Expect: OK (186 tests).
 # test_properties_match_tool_source must run, not skip, before a release: it finds
 # Agent Zero via NEON_A0_ROOT, the install location, or /a0. A copy of the plugin
 # must keep the directory name neon_intelligence (test_manifest checks it).

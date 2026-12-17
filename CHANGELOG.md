@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.2.1
+
+### Changed
+
+- **The requested effort now wins.** On matched Gemini 4 Neon calls the plugin sends the first level the model advertises, in this order: the composer `/effort` setting (top-level `reasoning_effort`), the preset's `extra_body.reasoning.effort`, the plugin's per-model effort, then `xhigh` or the model default. In 0.2.0 the plugin's per-model value always replaced the preset's level, so presets can now run Neon at different levels, for example `high` and `xhigh`.
+- The per-model effort in the settings pane is now a default, used only when neither the preset nor the composer asks for an advertised level.
+- When no advertised level resolves, both effort fields are removed (0.2.0 removed only `reasoning_effort`).
+- The log line now prints once per model and effort level, and names where the level came from.
+- Upgrade note: a preset that sets top-level `reasoning_effort` is now treated as a composer setting, sent when the model advertises that level and logged as `composer`. Set preset levels in `extra_body.reasoning.effort`.
+
+### Fixed
+
+- A non-object `extra_body` or `extra_body.reasoning` value no longer makes the hook skip every fix for that call.
+- When no advertised level resolves, a non-object `extra_body.reasoning` value is now removed too, so an unadvertised level is never sent.
+
+### Verified
+
+- 186 unit tests (172 in 0.2.0).
+
 ## 0.2.0
 
 ### Added

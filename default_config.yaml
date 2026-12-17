@@ -7,8 +7,8 @@ compat_enabled: true
 # Model ids from GET /v1/models for this key. Empty until chosen in settings;
 # gemini-4-neon is preselected there only if the key offers it.
 compat_models: []
-# Per-model effort, e.g. {gemini-4-neon: xhigh}. Missing entries resolve to xhigh
-# if advertised, otherwise the model's default_effort. Unadvertised levels are never sent.
+# Per-model default effort, e.g. {gemini-4-neon: xhigh}; a composer or preset level wins if advertised.
+# Missing entries resolve to xhigh if advertised, else default_effort. Unadvertised levels are never sent.
 efforts: {}
 # Internal: set by the settings pane once the gemini-4-neon preselection has been
 # offered, so clearing every model later does not re-tick it. Not user-facing.

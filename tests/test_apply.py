@@ -23,10 +23,15 @@ def is_mcp(name):
     return '.' in name
 
 
-def make_call(provider='surplus', name='gemini-4-neon', mode='responses'):
+def make_call(provider='surplus', name='gemini-4-neon', mode='responses', effort='high'):
+    # effort=None models a request with no level of its own; since v0.2.1 a
+    # requested advertised level wins over the plugin map (test_effort_precedence).
+    kwargs = {'a0_api_mode': mode, 'tool_choice': 'required'}
+    if effort is not None:
+        kwargs['reasoning_effort'] = effort
     model = SimpleNamespace(
         a0_model_conf=SimpleNamespace(provider=provider, name=name),
-        kwargs={'a0_api_mode': mode, 'tool_choice': 'required', 'reasoning_effort': 'high'},
+        kwargs=kwargs,
     )
     tools = [{'type': 'function', 'name': 'response'}, {'type': 'function', 'name': 'stocky__search'}]
     return {'model': model, 'a0_responses_function_tools': tools}
@@ -34,17 +39,18 @@ def make_call(provider='surplus', name='gemini-4-neon', mode='responses'):
 
 class ApplyToCallTests(unittest.TestCase):
     def test_matched_call_gets_all_three_fixes(self):
-        call = make_call()
+        call = make_call(effort=None)
         summary = compat.apply_to_call(call, CONFIG, CATALOG, NAME_MAP, is_mcp, ALIASES)
         kwargs = call['model'].kwargs
-        self.assertEqual(summary, {'model': 'gemini-4-neon', 'removed_tools': 1, 'effort': 'xhigh'})
+        self.assertEqual(summary, {'model': 'gemini-4-neon', 'removed_tools': 1, 'effort': 'xhigh',
+                                   'effort_source': 'model default'})
         self.assertEqual(kwargs['tool_choice'], 'auto')
         self.assertNotIn('reasoning_effort', kwargs)
         self.assertEqual(kwargs['extra_body'], {'reasoning': {'effort': 'xhigh'}})
         self.assertEqual(call['a0_responses_function_tools'], [{'type': 'function', 'name': 'response'}])
 
     def test_model_without_xhigh_sends_default_effort(self):
-        call = make_call(name='surplus/gemini-4-carbon')
+        call = make_call(name='surplus/gemini-4-carbon', effort=None)
         summary = compat.apply_to_call(call, CONFIG, CATALOG, NAME_MAP, is_mcp, ALIASES)
         self.assertEqual(summary['effort'], 'medium')
         self.assertEqual(call['model'].kwargs['extra_body']['reasoning']['effort'], 'medium')
@@ -124,7 +130,7 @@ class NoPartialEditTests(unittest.TestCase):
     def test_non_dict_efforts_is_treated_as_empty(self):
         for bad in (['xhigh'], 'xhigh', 5):
             with self.subTest(efforts=bad):
-                call = make_call()
+                call = make_call(effort=None)
                 summary = compat.apply_to_call(call, dict(CONFIG, efforts=bad), CATALOG, NAME_MAP, is_mcp, ALIASES)
                 self.assertEqual(summary['effort'], 'xhigh')
                 self.assertEqual(call['model'].kwargs['extra_body'], {'reasoning': {'effort': 'xhigh'}})

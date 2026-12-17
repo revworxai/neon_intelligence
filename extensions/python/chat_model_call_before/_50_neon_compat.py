@@ -103,10 +103,13 @@ class NeonCompat(Extension):
                 tool_required=schemas.TOOL_REQUIRED,
             )
             if summary:
+                # v0.2.1: once per model and effort, so presets at different levels each show.
+                source = summary.get('effort_source')
+                effort_text = f"{summary['effort']} ({source})" if source else str(summary['effort'])
                 _log_once(
-                    'applied:' + summary['model'],
+                    f"applied:{summary['model']}:{summary['effort']}",
                     f"compat applied to {summary['model']}: removed {summary['removed_tools']} MCP tools, "
-                    f"enriched {summary.get('enriched_tools', 0)} tool schemas, effort {summary['effort']}",
+                    f"enriched {summary.get('enriched_tools', 0)} tool schemas, effort {effort_text}",
                 )
         except Exception as err:
             # Type only: exception text can carry URLs or credentials.

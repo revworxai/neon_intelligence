@@ -47,7 +47,9 @@
         <div class="section-title">Models and effort</div>
         <div class="section-description">
           The models your API_KEY_SURPLUS offers. Only advertised effort levels are listed; models
-          without xhigh default to their own default effort.
+          without xhigh default to their own default effort. The effort chosen here is a default:
+          a preset's extra_body.reasoning.effort or the composer /effort setting wins when the
+          model advertises that level.
         </div>
 
         <template x-if="$store.neonSettings?.loading">
