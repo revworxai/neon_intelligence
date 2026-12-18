@@ -36,6 +36,7 @@
 - No seller setting: routing stays unpinned; sellers are managed in the Surplus dashboard.
 - Visor: `visor_enabled is True` is checked server-side before any network call, so off means zero Surplus requests. GET only, no redirects followed, reads capped at 2 MB. `null` displays as n/a, never as zero. Upstream error strings are never echoed. A failed poll never overwrites stored history.
 - Alpine: put `x-create`/`x-destroy` on the always-mounted container. Gate visibility on data, never fetching.
+- Visor details: expanded by default. The header disclosure shows or hides range spend, cache savings, and the per-model table or 90d note. Persist only the boolean in browser-local storage; unavailable storage must not prevent toggling. This is display-only and must not fetch, reschedule polling, or change the selected range.
 - The plugin reads `API_KEY_SURPLUS` only. It never reads any Surplus admin key and never writes key material into any file.
 - `config.json` and `data/` are per-installation state and are never committed (see `.gitignore`).
 
@@ -70,9 +71,12 @@ python -m unittest discover -s usr/plugins/neon_intelligence/tests -t usr/plugin
 # JS syntax, from the plugin directory
 node --check webui/visor-store.js
 node --check webui/neon-settings-store.js
+# Visor preference and polling regression, from the plugin directory
+node --experimental-vm-modules --test tests/visor-details.test.mjs
 ```
 
 - Visor in the browser: with the visor on, the card renders under the sidebar header; the range buttons, refresh icon and settings icon work; the balance matches the Surplus dashboard. With it off, the card is absent and the backend makes no Surplus calls.
+- Visor disclosure in the browser: check keyboard focus and activation, both saved states after reload, and 7d/30d/90d range changes while collapsed. The summary and all header controls stay visible; 90d shows its note in place of the table only when expanded.
 - Settings pane: every `neonSettings.*` member used in `webui/config.html` must exist in the store.
 
 ## Child DOX Index

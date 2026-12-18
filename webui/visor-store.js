@@ -15,6 +15,7 @@ import * as api from "/js/api.js";
 
 const PLUGIN_NAME = "neon_intelligence";
 const ENDPOINT = `plugins/${PLUGIN_NAME}/visor`;
+const DETAILS_PREFERENCE = `${PLUGIN_NAME}.visor.detailsExpanded`;
 
 // Client-side floor, defence in depth; the backend already clamps the interval.
 const MIN_INTERVAL_MS = 30000;
@@ -46,10 +47,26 @@ export const store = createStore("neonVisor", {
   stale: false,
   // Range chosen in the card; null means use the backend's default_range.
   selectedRange: null,
+  detailsExpanded: true,
   pollTimer: null,
   refreshIntervalMs: DEFAULT_INTERVAL_MS,
 
-  init() {},
+  init() {
+    try {
+      this.detailsExpanded = globalThis.localStorage.getItem(DETAILS_PREFERENCE) !== 'false';
+    } catch {
+      // Keep the default if browser storage is unavailable.
+    }
+  },
+
+  toggleDetails() {
+    this.detailsExpanded = !this.detailsExpanded;
+    try {
+      globalThis.localStorage.setItem(DETAILS_PREFERENCE, String(this.detailsExpanded));
+    } catch {
+      // The current page still uses the new state.
+    }
+  },
 
   onOpen() {
     this.refresh();

@@ -100,6 +100,10 @@ A card in the sidebar, styled like the MixRoute visor:
 | Spend, Cache saved | Totals for the selected range |
 | Model table | Cost, savings and cache hit per model (7d and 30d) |
 
+- **Show / Hide details:** use the chevron beside Refresh to toggle the Spend / Cache saved
+  row and the per-model table (or the 90d note). Credits, runway, pace, range controls,
+  cache hit and savings vs direct stay visible. Details start expanded and your browser
+  remembers your choice. Toggling does not trigger a refresh or change polling.
 - **Range buttons:** 7d (default), 30d, 90d. Surplus returns no per-model rows for 90d, so
   that view shows totals and a note.
 - **Colours:** green at or above the green threshold, yellow between, red below the red
@@ -140,6 +144,7 @@ cd /a0 && /opt/venv-a0/bin/python -m unittest discover \
   -s /a0/usr/plugins/neon_intelligence/tests -t /a0/usr/plugins/neon_intelligence
 node --check /a0/usr/plugins/neon_intelligence/webui/visor-store.js
 node --check /a0/usr/plugins/neon_intelligence/webui/neon-settings-store.js
+node --experimental-vm-modules --test /a0/usr/plugins/neon_intelligence/tests/visor-details.test.mjs
 ```
 
 The unit tests use stubs and make no network calls.

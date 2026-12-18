@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0
+
+### Added
+
+- **Collapsible Surplus visor details.** Use the chevron next to Refresh to hide or show spend and cache savings for the selected range, plus the per-model Cost / Saved / Hit table (or the 90-day note). The summary and range controls stay visible.
+- Details start expanded and the browser remembers your choice. Collapsing does not trigger a refresh or change polling. The whole-visor switch and Gemini 4 Neon compatibility fixes are unchanged.
+
+### Verified
+
+- 186 Python tests and four JavaScript regression tests passed. The live WebUI check covered keyboard operation, both saved states after reload, and the 7d, 30d, and 90d views.
+
 ## 0.2.1
 
 ### Changed

@@ -36,6 +36,17 @@
             <div class="neon-visor-actions">
               <button
                 type="button"
+                class="neon-visor-icon neon-visor-details-toggle"
+                aria-controls="neon-visor-details"
+                :aria-expanded="$store.neonVisor.detailsExpanded"
+                :aria-label="$store.neonVisor.detailsExpanded ? 'Hide details' : 'Show details'"
+                :title="$store.neonVisor.detailsExpanded ? 'Hide details' : 'Show details'"
+                @click="$store.neonVisor.toggleDetails()"
+              >
+                <span class="material-symbols-outlined" aria-hidden="true" x-text="$store.neonVisor.detailsExpanded ? 'expand_less' : 'expand_more'"></span>
+              </button>
+              <button
+                type="button"
                 class="neon-visor-icon"
                 @click="$store.neonVisor.refresh({ force: true })"
                 :disabled="$store.neonVisor.loading"
@@ -117,37 +128,39 @@
             </span>
           </div>
 
-          <!-- Spend in range / Cache savings in range -->
-          <div class="neon-visor-row subtle">
-            <span class="neon-visor-cell">
-              <span class="neon-visor-key" x-text="`Spend ${$store.neonVisor.currentRange()}`"></span>
-              <span class="neon-visor-sub" x-text="$store.neonVisor.spendLabel()"></span>
-            </span>
-            <span class="neon-visor-cell align-right">
-              <span class="neon-visor-key" x-text="`Cache saved ${$store.neonVisor.currentRange()}`"></span>
-              <span class="neon-visor-sub" x-text="$store.neonVisor.cacheSavedLabel()"></span>
-            </span>
-          </div>
-
-          <!-- Per-model table (7d/30d) or the 90d note. -->
-          <template x-if="$store.neonVisor.modelRows().length">
-            <div class="neon-visor-models">
-              <div class="neon-visor-mrow head">
-                <span>Model</span><span>Cost</span><span>Saved</span><span>Hit</span>
-              </div>
-              <template x-for="row in $store.neonVisor.modelRows()" :key="row.model">
-                <div class="neon-visor-mrow" :title="`${row.model}: ${row.requests} requests`">
-                  <span class="neon-visor-model" x-text="row.model"></span>
-                  <span x-text="row.cost"></span>
-                  <span x-text="row.saved"></span>
-                  <span x-text="row.hit"></span>
-                </div>
-              </template>
+          <div id="neon-visor-details" class="neon-visor-details" x-show="$store.neonVisor.detailsExpanded">
+            <!-- Spend in range / Cache savings in range -->
+            <div class="neon-visor-row subtle">
+              <span class="neon-visor-cell">
+                <span class="neon-visor-key" x-text="`Spend ${$store.neonVisor.currentRange()}`"></span>
+                <span class="neon-visor-sub" x-text="$store.neonVisor.spendLabel()"></span>
+              </span>
+              <span class="neon-visor-cell align-right">
+                <span class="neon-visor-key" x-text="`Cache saved ${$store.neonVisor.currentRange()}`"></span>
+                <span class="neon-visor-sub" x-text="$store.neonVisor.cacheSavedLabel()"></span>
+              </span>
             </div>
-          </template>
-          <template x-if="$store.neonVisor.perModelNote()">
-            <span class="neon-visor-note" x-text="$store.neonVisor.perModelNote()"></span>
-          </template>
+
+            <!-- Per-model table (7d/30d) or the 90d note. -->
+            <template x-if="$store.neonVisor.modelRows().length">
+              <div class="neon-visor-models">
+                <div class="neon-visor-mrow head">
+                  <span>Model</span><span>Cost</span><span>Saved</span><span>Hit</span>
+                </div>
+                <template x-for="row in $store.neonVisor.modelRows()" :key="row.model">
+                  <div class="neon-visor-mrow" :title="`${row.model}: ${row.requests} requests`">
+                    <span class="neon-visor-model" x-text="row.model"></span>
+                    <span x-text="row.cost"></span>
+                    <span x-text="row.saved"></span>
+                    <span x-text="row.hit"></span>
+                  </div>
+                </template>
+              </div>
+            </template>
+            <template x-if="$store.neonVisor.perModelNote()">
+              <span class="neon-visor-note" x-text="$store.neonVisor.perModelNote()"></span>
+            </template>
+          </div>
         </div>
       </section>
     </template>
@@ -169,6 +182,7 @@
     font-size: 0.8rem;
   }
   .neon-visor-body { display: flex; flex-direction: column; gap: 0.3rem; width: 100%; color: inherit; text-align: left; }
+  .neon-visor-details { display: flex; flex-direction: column; gap: 0.3rem; }
   .neon-visor-head { display: flex; align-items: center; gap: 0.4rem; width: 100%; }
   .neon-visor-row { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; width: 100%; }
   .neon-visor-cell { display: flex; flex-direction: column; gap: 0.05rem; min-width: 0; }
@@ -209,6 +223,7 @@
     color: inherit; opacity: 0.6; cursor: pointer;
   }
   .neon-visor-icon:hover:not(:disabled) { opacity: 1; background: var(--color-border, rgba(255, 255, 255, 0.08)); }
+  .neon-visor-details-toggle:focus-visible { opacity: 1; outline: 2px solid currentColor; outline-offset: 1px; }
   .neon-visor-icon:disabled { cursor: default; opacity: 0.3; }
   .neon-visor-icon .material-symbols-outlined { font-size: 1rem; line-height: 1; }
   .neon-visor-icon .material-symbols-outlined.spinning { animation: neon-visor-spin 0.9s linear infinite; }
